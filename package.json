@@ -1,0 +1,62 @@
+{
+  "name": "@nulvey/privacy-core",
+  "version": "1.0.0",
+  "description": "Zero-dependency client-keyed AES-256-GCM vault cryptography, offline #k= verifier, BYODB data-minimization firewall, and least-privilege IAM/rules reference specs from Nulvey.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "bin": {
+    "nulvey-verify-vault": "bin/verify-vault.mjs"
+  },
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "bin",
+    "specs",
+    "testvectors",
+    "CRYPTO.md",
+    "README.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/privacy-core.test.mjs",
+    "verify-vault": "node bin/verify-vault.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node18 --format=esm --packages=external --outfile=dist/index.mjs && tsc -p tsconfig.json"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "nulvey",
+    "privacy",
+    "aes-256-gcm",
+    "zero-retention",
+    "byodb",
+    "webcrypto",
+    "secret-vault",
+    "data-minimization"
+  ],
+  "homepage": "https://nulvey.nexatools.in/security",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nulvey/privacy-core.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nulvey/privacy-core/issues"
+  }
+}

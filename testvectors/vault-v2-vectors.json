@@ -1,0 +1,126 @@
+{
+  "$comment": "Public deterministic test vectors for Nulvey vault envelope formats (synthetic dummy values only).",
+  "vectors": [
+    {
+      "id": "v2-valid-aad",
+      "expect": "ok",
+      "plaintext": "synthetic_vector_token_for_public_audit_only",
+      "url": "https://vault.example.com/v/0eb3b6a3-6c4c-453f-b14c-1b8def0116d3#k=3h3UCohCbCENq8psVH3mnGLYuE9qCRj12l_6wxqhEco",
+      "envelope": {
+        "vaultId": "0eb3b6a3-6c4c-453f-b14c-1b8def0116d3",
+        "version": 2,
+        "ciphertext": "uJ4ml_H8MNklTnNiCykHOA_YQ6Lu3Jf1vsX0dWqGTN0jvBcFUTHkUR3WQNM",
+        "iv": "aeYAeSwZTVcEpkV9",
+        "authTag": "Hk27W3zTZlgCoX48jAx09g",
+        "ttl": 1767097800,
+        "createdAt": "2025-12-30T12:15:00.000Z"
+      }
+    },
+    {
+      "id": "v2-valid-passphrase",
+      "expect": "ok",
+      "plaintext": "synthetic_passphrase_vector_plaintext",
+      "passphrase": "correct-horse-battery-staple",
+      "url": "https://vault.example.com/v/d4edb12e-1d19-420e-b122-8140e75f6530#k=itXptPzyeIDMmE8euyhXNJku9oOODFm5IJv1IrjiejM",
+      "envelope": {
+        "vaultId": "d4edb12e-1d19-420e-b122-8140e75f6530",
+        "version": 2,
+        "ciphertext": "zgYtNPbF0mxBSq8XlZ1Nasa4Wf3vSCByjaoOIEQFznDRcB0m7Q",
+        "iv": "T6C6I2WZg1qRexOx",
+        "authTag": "TE4o66GcffJDeGgD-hBxPg",
+        "ttl": 1767097800,
+        "createdAt": "2025-12-30T12:15:00.000Z",
+        "requiresPassphrase": true,
+        "passphraseSalt": "5-ppHKQuEC-tBqH9bjxu9w",
+        "passphraseHint": "four-word test phrase"
+      }
+    },
+    {
+      "id": "v1-legacy-valid-no-aad",
+      "expect": "ok",
+      "plaintext": "synthetic_legacy_v1_plaintext",
+      "url": "https://vault.example.com/v/00000000-0000-4000-8000-000000000001#k=h8u1ivYs6wE7c254m4hwEo8MAgsToCfWtu_i7stkapM",
+      "envelope": {
+        "vaultId": "00000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "ciphertext": "DN5Uikpjr133msb1XT9OZbY2upzgyv8RkTXXPK0",
+        "iv": "EieWzSsFBHWKUhq8",
+        "authTag": "ZrgTWk_6QkzVJD8vHlPSIg"
+      }
+    },
+    {
+      "id": "v2-reject-wrong-vault-id-aad",
+      "expect": "error",
+      "url": "https://vault.example.com/v/0eb3b6a3-6c4c-453f-b14c-1b8def0116d3#k=3h3UCohCbCENq8psVH3mnGLYuE9qCRj12l_6wxqhEco",
+      "envelope": {
+        "vaultId": "00000000-0000-4000-8000-ffffffffffff",
+        "version": 2,
+        "ciphertext": "uJ4ml_H8MNklTnNiCykHOA_YQ6Lu3Jf1vsX0dWqGTN0jvBcFUTHkUR3WQNM",
+        "iv": "aeYAeSwZTVcEpkV9",
+        "authTag": "Hk27W3zTZlgCoX48jAx09g",
+        "ttl": 1767097800,
+        "createdAt": "2025-12-30T12:15:00.000Z"
+      }
+    },
+    {
+      "id": "v2-reject-tampered-authtag",
+      "expect": "error",
+      "url": "https://vault.example.com/v/0eb3b6a3-6c4c-453f-b14c-1b8def0116d3#k=3h3UCohCbCENq8psVH3mnGLYuE9qCRj12l_6wxqhEco",
+      "envelope": {
+        "vaultId": "0eb3b6a3-6c4c-453f-b14c-1b8def0116d3",
+        "version": 2,
+        "ciphertext": "uJ4ml_H8MNklTnNiCykHOA_YQ6Lu3Jf1vsX0dWqGTN0jvBcFUTHkUR3WQNM",
+        "iv": "aeYAeSwZTVcEpkV9",
+        "authTag": "H027W3zTZlgCoX48jAx09g",
+        "ttl": 1767097800,
+        "createdAt": "2025-12-30T12:15:00.000Z"
+      }
+    },
+    {
+      "id": "v2-reject-wrong-passphrase",
+      "expect": "error",
+      "passphrase": "wrong-passphrase-value",
+      "url": "https://vault.example.com/v/d4edb12e-1d19-420e-b122-8140e75f6530#k=itXptPzyeIDMmE8euyhXNJku9oOODFm5IJv1IrjiejM",
+      "envelope": {
+        "vaultId": "d4edb12e-1d19-420e-b122-8140e75f6530",
+        "version": 2,
+        "ciphertext": "zgYtNPbF0mxBSq8XlZ1Nasa4Wf3vSCByjaoOIEQFznDRcB0m7Q",
+        "iv": "T6C6I2WZg1qRexOx",
+        "authTag": "TE4o66GcffJDeGgD-hBxPg",
+        "ttl": 1767097800,
+        "createdAt": "2025-12-30T12:15:00.000Z",
+        "requiresPassphrase": true,
+        "passphraseSalt": "5-ppHKQuEC-tBqH9bjxu9w",
+        "passphraseHint": "four-word test phrase"
+      }
+    },
+    {
+      "id": "reject-unsupported-version-3",
+      "expect": "error",
+      "url": "https://vault.example.com/v/0eb3b6a3-6c4c-453f-b14c-1b8def0116d3#k=3h3UCohCbCENq8psVH3mnGLYuE9qCRj12l_6wxqhEco",
+      "envelope": {
+        "vaultId": "0eb3b6a3-6c4c-453f-b14c-1b8def0116d3",
+        "version": 3,
+        "ciphertext": "uJ4ml_H8MNklTnNiCykHOA_YQ6Lu3Jf1vsX0dWqGTN0jvBcFUTHkUR3WQNM",
+        "iv": "aeYAeSwZTVcEpkV9",
+        "authTag": "Hk27W3zTZlgCoX48jAx09g",
+        "ttl": 1767097800,
+        "createdAt": "2025-12-30T12:15:00.000Z"
+      }
+    },
+    {
+      "id": "reject-v2-missing-vault-id",
+      "expect": "error",
+      "url": "https://vault.example.com/v/0eb3b6a3-6c4c-453f-b14c-1b8def0116d3#k=3h3UCohCbCENq8psVH3mnGLYuE9qCRj12l_6wxqhEco",
+      "envelope": {
+        "vaultId": "",
+        "version": 2,
+        "ciphertext": "uJ4ml_H8MNklTnNiCykHOA_YQ6Lu3Jf1vsX0dWqGTN0jvBcFUTHkUR3WQNM",
+        "iv": "aeYAeSwZTVcEpkV9",
+        "authTag": "Hk27W3zTZlgCoX48jAx09g",
+        "ttl": 1767097800,
+        "createdAt": "2025-12-30T12:15:00.000Z"
+      }
+    }
+  ]
+}
