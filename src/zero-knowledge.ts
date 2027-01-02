@@ -38,6 +38,30 @@ export interface SecretVaultOptions {
   passphraseHint?: string;
   maxTtlSeconds?: number;
   allowPassphrase?: boolean;
+  /** When true, wrap emitted `#k=` vault URLs in `<a href="...">...</a>` outside attributes/anchors. */
+  wrapLinksInHtml?: boolean;
+}
+
+export function isInsideHtmlTagOrAnchor(source: string, offset: number): boolean {
+  const before = source.slice(0, offset);
+  const lastLt = before.lastIndexOf('<');
+  const lastGt = before.lastIndexOf('>');
+  if (lastLt > lastGt) return true;
+  const openAnchorMatches = Array.from(before.matchAll(/<a\b[^>]*>/gi));
+  const lastOpen = openAnchorMatches[openAnchorMatches.length - 1];
+  if (!lastOpen || /\/\s*>$/.test(lastOpen[0])) return false;
+  const closeAnchorMatches = Array.from(before.matchAll(/<\/a\s*>/gi));
+  const lastClose = closeAnchorMatches[closeAnchorMatches.length - 1];
+  return (lastOpen.index ?? -1) > (lastClose?.index ?? -1);
+}
+
+export function formatVaultUrlAsHtmlLink(urlWithFragment: string): string {
+  const safeUrl = urlWithFragment
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return `<a href="${safeUrl}">${safeUrl}</a>`;
 }
 
 export interface ExtractedSecretResult {
@@ -226,8 +250,10 @@ export function extractAndEncryptSecrets(
 
   const secretRegex = /<secret>([\s\S]*?)<\/secret>/gi;
 
-  const sanitizedContent = inputContent.replace(secretRegex, (_fullMatch, rawSecret: string) => {
-    const vaultId = crypto.randomUUID();
+  const sanitizedContent = inputContent.replace(
+    secretRegex,
+    (_fullMatch, rawSecret: string, offset: number, fullStr: string) => {
+      const vaultId = crypto.randomUUID();
     const dekBuf = crypto.randomBytes(32); // 256-bit DEK
     const ivBuf = crypto.randomBytes(12); // 96-bit IV recommended for AES-GCM
     const secretPlainBuf = Buffer.from(rawSecret, 'utf8');
@@ -295,6 +321,9 @@ export function extractAndEncryptSecrets(
           : {}),
       });
 
+      if (options?.wrapLinksInHtml && !isInsideHtmlTagOrAnchor(fullStr, offset)) {
+        return formatVaultUrlAsHtmlLink(urlWithFragment);
+      }
       return urlWithFragment;
     } finally {
       // Zero-wipe the plaintext secret buffer, raw DEK buffer, and derived key buffer in RAM immediately

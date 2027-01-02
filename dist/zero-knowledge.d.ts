@@ -34,7 +34,11 @@ export interface SecretVaultOptions {
     passphraseHint?: string;
     maxTtlSeconds?: number;
     allowPassphrase?: boolean;
+    /** When true, wrap emitted `#k=` vault URLs in `<a href="...">...</a>` outside attributes/anchors. */
+    wrapLinksInHtml?: boolean;
 }
+export declare function isInsideHtmlTagOrAnchor(source: string, offset: number): boolean;
+export declare function formatVaultUrlAsHtmlLink(urlWithFragment: string): string;
 export interface ExtractedSecretResult {
     sanitizedContent: string;
     vaultRecords: EncryptedVaultRecord[];

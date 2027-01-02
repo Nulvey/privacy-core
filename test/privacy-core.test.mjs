@@ -192,3 +192,21 @@ test('BYODB sanitizer strips API keys, webhooks, signing secrets, #k= fragments,
   const policy = createDefaultByodbStoragePolicy();
   assert.equal(typeof shouldArchiveEmailByPolicy(policy, { direction: 'receiving', domain: 'example.com' }).allowed, 'boolean');
 });
+
+test('extractAndEncryptSecrets wraps HTML #k= links only outside attributes and anchors when wrapLinksInHtml is true', () => {
+  const plainRes = extractAndEncryptSecrets('Token: <secret>tok_plain_123</secret>', 'https://vault.example.com', 1767096900);
+  const plainUrl = plainRes.clientLinks[0].urlWithFragment;
+  assert.equal(plainRes.sanitizedContent, `Token: ${plainUrl}`);
+
+  const htmlRes = extractAndEncryptSecrets(
+    '<p>Token: <secret>tok_html_456</secret></p><p>Reset: <a href="<secret>https://reset.example.com/tok</secret>">Click here</a></p><p><a href="https://example.com">Inside: <secret>tok_nested_789</secret></a></p>',
+    'https://vault.example.com',
+    1767096900,
+    { wrapLinksInHtml: true }
+  );
+  const [url1, url2, url3] = htmlRes.clientLinks.map((l) => l.urlWithFragment);
+  assert.ok(htmlRes.sanitizedContent.includes(`<p>Token: <a href="${url1}">${url1}</a></p>`));
+  assert.ok(htmlRes.sanitizedContent.includes(`<p>Reset: <a href="${url2}">Click here</a></p>`));
+  assert.ok(htmlRes.sanitizedContent.includes(`<a href="https://example.com">Inside: ${url3}</a>`));
+  assert.equal(htmlRes.sanitizedContent.includes('<a href="<a'), false);
+});

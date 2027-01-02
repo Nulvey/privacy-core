@@ -1,7 +1,23 @@
-// packages/privacy-core/src/zero-knowledge.ts
+// src/zero-knowledge.ts
 import crypto from "node:crypto";
 var VAULT_ENVELOPE_VERSION = 2;
 var LEGACY_VAULT_ENVELOPE_VERSION = 1;
+function isInsideHtmlTagOrAnchor(source, offset) {
+  const before = source.slice(0, offset);
+  const lastLt = before.lastIndexOf("<");
+  const lastGt = before.lastIndexOf(">");
+  if (lastLt > lastGt) return true;
+  const openAnchorMatches = Array.from(before.matchAll(/<a\b[^>]*>/gi));
+  const lastOpen = openAnchorMatches[openAnchorMatches.length - 1];
+  if (!lastOpen || /\/\s*>$/.test(lastOpen[0])) return false;
+  const closeAnchorMatches = Array.from(before.matchAll(/<\/a\s*>/gi));
+  const lastClose = closeAnchorMatches[closeAnchorMatches.length - 1];
+  return (lastOpen.index ?? -1) > (lastClose?.index ?? -1);
+}
+function formatVaultUrlAsHtmlLink(urlWithFragment) {
+  const safeUrl = urlWithFragment.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<a href="${safeUrl}">${safeUrl}</a>`;
+}
 function getEnclaveAttestationKey(explicitKey) {
   const key = (explicitKey ?? process.env.ENCLAVE_ATTESTATION_KEY ?? "").trim();
   if (key.length < 16) {
@@ -79,68 +95,74 @@ function extractAndEncryptSecrets(inputContent, dashboardDomain, nowEpochSeconds
   const cleanPassphrase = passphraseAllowed && typeof options?.passphrase === "string" && options.passphrase.trim().length > 0 ? options.passphrase.trim() : "";
   const cleanHint = cleanPassphrase && typeof options?.passphraseHint === "string" ? options.passphraseHint.trim().slice(0, 120) : void 0;
   const secretRegex = /<secret>([\s\S]*?)<\/secret>/gi;
-  const sanitizedContent = inputContent.replace(secretRegex, (_fullMatch, rawSecret) => {
-    const vaultId = crypto.randomUUID();
-    const dekBuf = crypto.randomBytes(32);
-    const ivBuf = crypto.randomBytes(12);
-    const secretPlainBuf = Buffer.from(rawSecret, "utf8");
-    let derivedKeyBuf = null;
-    let passphraseSaltBase64Url;
-    try {
-      const dekBase64Url = dekBuf.toString("base64url");
-      let effectiveKeyBuf = dekBuf;
-      if (cleanPassphrase) {
-        const saltBuf = crypto.randomBytes(16);
-        passphraseSaltBase64Url = saltBuf.toString("base64url");
-        derivedKeyBuf = crypto.pbkdf2Sync(
-          `${cleanPassphrase}:${dekBase64Url}`,
-          saltBuf,
-          1e5,
-          32,
-          "sha256"
-        );
-        effectiveKeyBuf = derivedKeyBuf;
+  const sanitizedContent = inputContent.replace(
+    secretRegex,
+    (_fullMatch, rawSecret, offset, fullStr) => {
+      const vaultId = crypto.randomUUID();
+      const dekBuf = crypto.randomBytes(32);
+      const ivBuf = crypto.randomBytes(12);
+      const secretPlainBuf = Buffer.from(rawSecret, "utf8");
+      let derivedKeyBuf = null;
+      let passphraseSaltBase64Url;
+      try {
+        const dekBase64Url = dekBuf.toString("base64url");
+        let effectiveKeyBuf = dekBuf;
+        if (cleanPassphrase) {
+          const saltBuf = crypto.randomBytes(16);
+          passphraseSaltBase64Url = saltBuf.toString("base64url");
+          derivedKeyBuf = crypto.pbkdf2Sync(
+            `${cleanPassphrase}:${dekBase64Url}`,
+            saltBuf,
+            1e5,
+            32,
+            "sha256"
+          );
+          effectiveKeyBuf = derivedKeyBuf;
+        }
+        const cipher = crypto.createCipheriv("aes-256-gcm", effectiveKeyBuf, ivBuf);
+        cipher.setAAD(Buffer.from(`vault:${vaultId}`, "utf8"));
+        const encryptedBuf = Buffer.concat([cipher.update(secretPlainBuf), cipher.final()]);
+        const authTagBuf = cipher.getAuthTag();
+        const ciphertextBase64Url = encryptedBuf.toString("base64url");
+        const ivBase64Url = ivBuf.toString("base64url");
+        const authTagBase64Url = authTagBuf.toString("base64url");
+        const ttl = nowEpochSeconds + clampedTtlSeconds;
+        vaultRecords.push({
+          vaultId,
+          version: VAULT_ENVELOPE_VERSION,
+          ciphertext: ciphertextBase64Url,
+          iv: ivBase64Url,
+          authTag: authTagBase64Url,
+          ttl,
+          createdAt: new Date(nowEpochSeconds * 1e3).toISOString(),
+          ...cleanPassphrase ? {
+            requiresPassphrase: true,
+            passphraseSalt: passphraseSaltBase64Url,
+            passphraseHint: cleanHint
+          } : {}
+        });
+        const urlWithFragment = `https://${cleanDomain}/v/${vaultId}#k=${dekBase64Url}`;
+        clientLinks.push({
+          vaultId,
+          urlWithFragment,
+          dekBase64Url,
+          expiresInSeconds: clampedTtlSeconds,
+          ...cleanPassphrase ? {
+            requiresPassphrase: true,
+            passphraseHint: cleanHint
+          } : {}
+        });
+        if (options?.wrapLinksInHtml && !isInsideHtmlTagOrAnchor(fullStr, offset)) {
+          return formatVaultUrlAsHtmlLink(urlWithFragment);
+        }
+        return urlWithFragment;
+      } finally {
+        secretPlainBuf.fill(0);
+        dekBuf.fill(0);
+        if (derivedKeyBuf) derivedKeyBuf.fill(0);
       }
-      const cipher = crypto.createCipheriv("aes-256-gcm", effectiveKeyBuf, ivBuf);
-      cipher.setAAD(Buffer.from(`vault:${vaultId}`, "utf8"));
-      const encryptedBuf = Buffer.concat([cipher.update(secretPlainBuf), cipher.final()]);
-      const authTagBuf = cipher.getAuthTag();
-      const ciphertextBase64Url = encryptedBuf.toString("base64url");
-      const ivBase64Url = ivBuf.toString("base64url");
-      const authTagBase64Url = authTagBuf.toString("base64url");
-      const ttl = nowEpochSeconds + clampedTtlSeconds;
-      vaultRecords.push({
-        vaultId,
-        version: VAULT_ENVELOPE_VERSION,
-        ciphertext: ciphertextBase64Url,
-        iv: ivBase64Url,
-        authTag: authTagBase64Url,
-        ttl,
-        createdAt: new Date(nowEpochSeconds * 1e3).toISOString(),
-        ...cleanPassphrase ? {
-          requiresPassphrase: true,
-          passphraseSalt: passphraseSaltBase64Url,
-          passphraseHint: cleanHint
-        } : {}
-      });
-      const urlWithFragment = `https://${cleanDomain}/v/${vaultId}#k=${dekBase64Url}`;
-      clientLinks.push({
-        vaultId,
-        urlWithFragment,
-        dekBase64Url,
-        expiresInSeconds: clampedTtlSeconds,
-        ...cleanPassphrase ? {
-          requiresPassphrase: true,
-          passphraseHint: cleanHint
-        } : {}
-      });
-      return urlWithFragment;
-    } finally {
-      secretPlainBuf.fill(0);
-      dekBuf.fill(0);
-      if (derivedKeyBuf) derivedKeyBuf.fill(0);
     }
-  });
+  );
   return {
     sanitizedContent,
     vaultRecords,
@@ -263,7 +285,7 @@ function computeRamInboxScore(params) {
   };
 }
 
-// packages/privacy-core/src/vault-webcrypto.ts
+// src/vault-webcrypto.ts
 var VAULT_PBKDF2_ITERATIONS = 1e5;
 var VAULT_ENVELOPE_VERSION2 = 2;
 var LEGACY_VAULT_ENVELOPE_VERSION2 = 1;
@@ -324,6 +346,9 @@ async function decryptVaultPayloadWebCrypto(params) {
       throw new Error("PASSPHRASE_REQUIRED");
     }
     const saltBytes = base64UrlToUint8Array(params.passphraseSalt);
+    if (saltBytes.byteLength < 16) {
+      throw new Error("Invalid vault passphrase salt length: expected at least 16 bytes.");
+    }
     const keyMaterialBytes = new TextEncoder().encode(
       `${cleanPass}:${params.dekBase64Url.trim()}`
     );
@@ -384,7 +409,7 @@ async function decryptVaultPayloadWebCrypto(params) {
   }
 }
 
-// packages/privacy-core/src/byodb-sanitizer.ts
+// src/byodb-sanitizer.ts
 var FORBIDDEN_RECURSIVE_KEYS = /* @__PURE__ */ new Set([
   "pk",
   "sk",
@@ -939,7 +964,7 @@ function sanitizeEmailArchiveRecordForByodb(raw, workspaceIdOverride) {
   };
 }
 
-// packages/privacy-core/src/byodb-storage-policy.ts
+// src/byodb-storage-policy.ts
 var BYODB_PLATFORM_ONLY_LOCKED_ITEMS = [
   {
     key: "apiKeys",
@@ -1295,7 +1320,7 @@ function buildSampleByodbPayloadPreview(policy) {
   };
 }
 
-// packages/privacy-core/src/byodb-attachment-policy.ts
+// src/byodb-attachment-policy.ts
 var MAX_BYODB_ATTACHMENTS_PER_EMAIL = 20;
 var BYODB_ATTACHMENT_BYTE_CAPS = {
   dynamodb: 200 * 1024,
@@ -1360,6 +1385,8 @@ export {
   evaluateAttachmentForByodbArchive,
   extractAndEncryptSecrets,
   extractVaultDekFromFragment,
+  formatVaultUrlAsHtmlLink,
+  isInsideHtmlTagOrAnchor,
   maskSecretHintValue,
   normalizeByodbDomainList,
   normalizeByodbStoragePolicy,
